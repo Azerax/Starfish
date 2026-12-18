@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-Q9WEFEP1Z5"></script>
+<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-Q9WEFEP1Z5');</script>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Agent Guardrails: What They Are, the Six Layers, and a Checklist | Project Starfish</title>
+<meta name="description" content="AI agent guardrails are the controls that limit what an agent can see, decide and do. The six layers, why model-level guardrails are not enough on their own, and a checklist for production agents.">
+<link rel="canonical" href="https://projectstarfish.ca/ai-agent-guardrails/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#04060f">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://projectstarfish.ca/ai-agent-guardrails/">
+<meta property="og:title" content="AI Agent Guardrails: What They Are, the Six Layers, and a Checklist">
+<meta property="og:description" content="The six layers of AI agent guardrails, why the model layer is not enough on its own, and a checklist for production agents.">
+<meta property="og:image" content="https://projectstarfish.ca/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://projectstarfish.ca/og.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<noscript><link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"></noscript>
+<link rel="stylesheet" href="/site.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[
+{"@type":"Question","name":"What are AI agent guardrails?","acceptedAnswer":{"@type":"Answer","text":"AI agent guardrails are the controls that limit what an AI agent can see, decide and do. A chatbot guardrail filters text; an agent guardrail also has to stop actions, such as a file deleted, a secret sent out or a command run, before they happen."}},
+{"@type":"Question","name":"Are model-level guardrails enough for AI agents?","acceptedAnswer":{"@type":"Answer","text":"No. Model-level guardrails (safety training, system prompts, output filters) shape what the model says, but a model can be talked out of its instructions by a prompt injection or simply get a tool call wrong. The control that cannot be argued with sits outside the model: an authorization check on every tool call, enforced by code the model cannot change."}},
+{"@type":"Question","name":"What is a deny-by-default guardrail?","acceptedAnswer":{"@type":"Answer","text":"A deny-by-default guardrail blocks every agent action unless a policy explicitly allows it. Most agent frameworks do the opposite: the agent can use any tool it has been given, and guardrails try to catch the bad cases afterwards."}}
+]}
+</script>
+</head><body>
+<div class="top"><div class="row">
+  <a class="brand" href="/"><svg viewBox="0 0 24 24" fill="none"><path d="M12 2l2.4 5.3L20 8l-4 4 1 6-5-2.7L7 18l1-6-4-4 5.6-.7L12 2z" stroke="#39e09b" stroke-width="1.4" stroke-linejoin="round"/></svg>Project&nbsp;Starfish</a>
+  <span class="sp"></span><a href="/agentic-ai-security/">Agentic AI security</a><a href="/blog/">Devlog</a><a href="https://github.com/Azerax/Starfish" target="_blank" rel="noopener noreferrer">GitHub</a>
+</div></div>
+<div class="wrap">
+<article>
+  <div class="eyebrow">Guide</div>
+  <h1>AI Agent Guardrails: What They Are, the Six Layers, and a Checklist</h1>
+  <p class="lede">AI agent guardrails are the controls that limit what an AI agent can see, decide and do. A chatbot guardrail filters text. An agent guardrail also has to stop actions (a file deleted, a secret sent out, a command run) before they happen, because once a tool call has run, no output filter can take it back.</p>
+
+  <h2>Why agents need different guardrails from chatbots</h2>
+  <p>A chatbot's worst case is a bad answer that a person reads and ignores. An agent reads files, calls APIs, runs shell commands and sends messages on its own. Its worst case is a bad <em>action</em>, taken before anyone looks.</p>
+  <p>Two things make that likely sooner or later:</p>
+  <ul>
+    <li><strong>Prompt injection.</strong> An agent reads untrusted text (a web page, an email, a file, a tool result). Any of it can carry instructions, and the model cannot reliably tell instructions from data.</li>
+    <li><strong>Plain mistakes.</strong> A model that means well can still pick the wrong path, the wrong recipient or the wrong command.</li>
+  </ul>
+  <p>So the question for agent guardrails is not only "what may the model say?" but "what may this agent do, right now, with this tool?"</p>
+
+  <h2>The six layers of AI agent guardrails</h2>
+  <p>Guardrails can sit at several points in an agent's loop. They are strongest when they are layered, and when the most important ones sit outside the model.</p>
+
+  <h3>1. Model and prompt guardrails</h3>
+  <p>Safety training, system prompts that set scope ("only answer about billing"), and input and output filters for harmful content or personal data. Useful and cheap, but they live inside the thing they are guarding: a clever enough input can talk the model past them.</p>
+
+  <h3>2. Tool-call authorization</h3>
+  <p>Every tool call is checked against policy <em>before</em> it runs: which tool, which arguments, which path or host. This is the layer that matters most for agents, and the one most frameworks leave out. It works best deny-by-default: an action runs only if a rule allows it.</p>
+
+  <h3>3. Boundaries and least privilege</h3>
+  <p>Each agent gets an explicit scope: the folders it may read, the folders it may write, the hosts it may reach, the secrets it may never touch. Anything outside the boundary is refused, whatever the model asks for.</p>
+
+  <h3>4. Human approval for high-risk actions</h3>
+  <p>Some actions should never be fully automatic: deleting data, spending money, sending outside the organisation, changing permissions. The guardrail pauses the agent and asks a person, showing exactly what will run.</p>
+
+  <h3>5. Limits on spend, rate and autonomy</h3>
+  <p>Caps on tokens, cost, number of steps and calls per minute. A runaway loop or a hijacked agent is stopped by a budget before it does much damage.</p>
+
+  <h3>6. Audit and monitoring</h3>
+  <p>A record of every action, allowed and denied, that the agent cannot edit, plus alerts when its behaviour drifts. When something goes wrong, you can show what the agent was allowed to do and what it actually did.</p>
+
+  <h2>Why model-level guardrails are not enough on their own</h2>
+  <p>Layer 1 asks the model to behave. Layers 2 to 6 make sure it doesn't matter if it doesn't. The model can be wrong or manipulated; a policy check written in code, running outside the model, is not persuaded by anything in the prompt.</p>
+  <p>That is the design rule worth keeping: <strong>put the guardrail that decides whether an action runs somewhere the model cannot reach.</strong> And make it fail closed: if the guardrail is down, the agent stops, rather than carrying on unguarded.</p>
+
+  <h2>AI agent guardrails checklist</h2>
+  <p>Before an agent goes to production, check that you can answer yes to each of these:</p>
+  <ul>
+    <li>Every tool call passes one authorization check before it runs, and the default is deny.</li>
+    <li>The check runs outside the model, in code the agent cannot change or switch off.</li>
+    <li>Each agent has a written boundary: paths it may read, paths it may write, hosts it may reach.</li>
+    <li>Secrets and <code>.env</code> files are outside every agent's boundary.</li>
+    <li>Content from the web, email or tools is treated as untrusted and cannot widen the agent's permissions.</li>
+    <li>Catastrophic commands (recursive deletes, force pushes, permission changes) are denied outright.</li>
+    <li>High-risk actions wait for a person to approve them, with the exact action shown.</li>
+    <li>Deletes are reversible where possible, and assessed for impact first.</li>
+    <li>Token, cost and step limits pause a runaway agent.</li>
+    <li>Every allowed and denied action is logged in a record the agent cannot edit.</li>
+    <li>If the guardrail layer fails to start, the agents do not start either.</li>
+  </ul>
+
+  <h2>How Project Starfish enforces AI agent guardrails</h2>
+  <p><a href="/">Project Starfish</a> is an open-source guardrail layer built around layer 2. An isolated Policy Decision Point brackets every transport (file, shell, network, MCP) on the way in and on the way out, and defaults to deny. Around it:</p>
+  <ul>
+    <li>a <strong>boundary engine</strong> that confines each agent's reads and writes, and keeps it out of the governance folder;</li>
+    <li>a <strong>Token Governor</strong> that caps spend and pauses a runaway agent;</li>
+    <li>a <strong>hash-chained audit trail</strong> of every decision, allow and deny alike;</li>
+    <li>a <strong>fail-closed boot</strong>: governance loads first, and if it cannot start, agents halt.</li>
+  </ul>
+  <p>It is model-agnostic (Claude, OpenAI, Gemini, OpenRouter, local models), self-hosted and Apache-2.0, and it can govern Claude Code itself through its hooks. For the wider picture, see <a href="/what-is-ai-governance/">what is AI governance</a> and <a href="/agentic-ai-security/">agentic AI security</a>.</p>
+
+  <p style="margin-top:22px"><a class="cta-btn" href="https://github.com/Azerax/Starfish" target="_blank" rel="noopener noreferrer">Put guardrails on your agents - open source on GitHub</a></p>
+
+  <div class="backrow"><a href="/">&larr; Project Starfish home</a></div>
+</article>
+</div>
+<div class="foot"><div class="wrap">Project Starfish &middot; open-source, deny-by-default AI governance &middot; Apache-2.0.</div></div>
+</body></html>
